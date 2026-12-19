@@ -1,0 +1,244 @@
+# Learning Notes
+
+## Retrieval and evaluation
+
+### nDCG
+- gain = 2^grade - 1, discounted by log2(rank + 1), rank starting at 1.
+  DCG is the sum over positions; nDCG divides by IDCG, the DCG of the ideal
+  ordering (grades sorted descending).
+- Example: grades [2, 0, 1, 0, 0] give DCG = 3 + 1/2 = 3.5; ideal
+  [2, 1, 0, 0, 0] gives IDCG = 3 + 1/log2(3) ≈ 3.631; nDCG@5 ≈ 0.964.
+
+### Recall@10
+- Of all relevant entries, how many appear in the top 10. Order does not
+  matter; it measures coverage. Find-all tasks (e.g. every entry by one
+  author on one topic) are judged by Recall@10.
+
+### RRF (Reciprocal Rank Fusion)
+- Merges several ranked lists by rank only: score = sum of 1/(60 + rank)
+  over the lists an entry appears in. Raw scores from different systems
+  (BM25 vs vector similarity) are not comparable; rank is the common scale.
+  The constant 60 flattens the gap between top ranks.
+- Pipeline position: after BM25 recall and vector recall, before the
+  reranker. RRF quality decides which entries reach the reranker shortlist.
+
+### Reranker vs RRF
+- RRF merges rankings without reading content. A reranker reads each
+  query-entry pair and scores it. They solve different problems and both
+  stay in the pipeline until evaluation says otherwise.
+
+### Pooling
+- Labelling only the merged, deduplicated top-20 candidate pool from several
+  systems, blind to which system produced each candidate. Entries outside
+  the pool default to grade 0, with random out-of-pool spot checks to
+  estimate what pooling missed.
+
+### Relevance grades and answerability
+- Relevance 0/1/2 and answerability are judged separately. Grade 1 splits
+  into 1+ (this entry alone is enough to act on the main path) and 1 (helps
+  but cannot solve alone). Answer when the best entry is 2 or 1+; refuse
+  when the best is only 1 or 0.
+
+### Sealed evaluation set
+- The sealed 40 tasks stay private and untouched until the final test. If
+  they were public, tuning would unconsciously optimise toward them and the
+  score would inflate. Only the development 20 and the corpus freeze hash
+  are public.
+
+### Queries verbatim
+- Tier 1 sends the task text unchanged as the query. Query rewriting is a
+  later controlled experiment, not a silent default.
+
+## Models and tools
+
+### Ollama vs llama.cpp
+- Ollama: easy model management (`ollama pull`), HTTP API for generation and
+  embeddings, but no rerank endpoint. Models auto-unload after 5 min idle;
+  the next request pays a cold-start reload.
+- llama.cpp: inference engine; `llama-server --reranking` exposes
+  `POST /v1/rerank`. Model files (GGUF) are downloaded and managed manually,
+  and startup parameters (port, GPU layers, context) are set by hand.
+- Names are similar by coincidence/branding: llama.cpp is named after Meta's
+  LLaMA; Ollama is a separate product built on similar tech.
+
+### Embeddings
+- bge-m3 returns 1024-dimensional vectors. Dimension is fixed by model
+  design; higher dimension holds more semantic detail at more storage and
+  compute cost.
+- Embedding = query and document encoded separately, compared by vector
+  similarity. Fast (document vectors precomputed), but lossy: the two texts
+  never actually meet.
+
+### Reranking
+- Cross-encoder: query and document are concatenated with separator tokens
+  and read together; attention compares them token by token; the [CLS]
+  vector goes through a linear layer to one relevance score.
+- Scores are raw logits, can be negative, only comparable within one query's
+  candidate set. Refusal thresholds must be calibrated, not assumed 0-1.
+- Pipeline: BM25 + vector recall, RRF merge, reranker reorders the
+  shortlist, threshold refusal, field-evidence output.
+
+### GGUF and quantization
+- GGUF is llama.cpp's model file format, one file holding all weights.
+  Q8_0 stores weights as 8-bit integers instead of 16-bit floats: half the
+  size, small accuracy loss. Q4 is smaller and faster but loses more.
+
+### HTTP / TCP / UDP
+- HTTP runs on top of TCP; they are not alternatives. TCP guarantees
+  reliable ordered delivery; UDP does not. Model inference needs
+  reliability, so HTTP over TCP.
+- `curl` is a command-line HTTP client (client URL); `-s` silent, `-L`
+  follow redirects, `-d` send data, `-o` save response to file.
+
+## Engineering habits
+
+- models.lock records runtime versions, model names/files, hashes, endpoints
+  and verification date, so a silent model or runtime change is detectable.
+- Tag the last commit of a level, not the first: the tag marks the completed
+  state. One commit can carry multiple tags.
+- Direct commits to main for small safe changes; branch + PR for large or
+  risky work that needs review.
+- Corpus snapshot and sealed tasks never enter the public repo, including
+  history; the freeze hash is public evidence instead.
+- Explain what a command does before running it; copy-pasting teaches
+  nothing.
+
+## 2026-12-19 — 3.2.1 concepts
+
+### BM25
+- Keyword matching with smarter scoring, three factors: term-frequency
+  saturation (repeat occurrences add less and less), IDF (rare terms weigh
+  more), document-length normalisation (long documents are discounted).
+  Defaults k1=1.2 (saturation), b=0.75 (length correction).
+- Chinese has no spaces, so tokenisation comes first: dictionary-based
+  (jieba) or character n-grams (bigram). Choice pending for Level 3A.
+- MiniSearch (current Shicang search) is a BM25+ variant with field weights.
+
+### Precision@K and false-positive rate
+- Precision@K = relevant entries in top K / K. Precision measures purity,
+  Recall measures coverage, nDCG also weighs order and grade.
+- False-positive rate on unanswerable tasks = wrongly answered / total
+  unanswerable. Core refusal-threshold metric; raising the threshold cuts
+  false positives but risks refusing answerable tasks.
+
+### Latency percentiles
+- P95 = 95% of requests faster than this value. Averages hide the tail;
+  P50 is the typical case, P95/P99 the worst batch. Cold model reloads are
+  a typical P99 source. TTFT/TPOT are generation metrics, not used here.
+
+### Exact scan vs HNSW
+- Exact scan compares the query vector against every entry: exact, O(n),
+  fine at 137 entries. HNSW is an approximate graph index for scale.
+- HNSW layers borrow the skip-list idea: sparse top layers jump quickly to
+  the target region, dense bottom layer (all nodes) searches finely.
+  Greedy distance-based walking; may miss the true nearest neighbour.
+- Building: random layer height per node; insert top-down, connect to M
+  nearest neighbours per layer, prune overflow edges. M = graph density,
+  efConstruction = build search width, efSearch = query search width.
+- Tier 1B synthetic 10,000-entry test finds the crossover where exact scan
+  gets too slow and HNSW starts paying off.
+
+### llama-server modes, pooling, health
+- `--reranking` / `--embedding` are startup modes deciding which endpoint
+  exists (`/v1/rerank` / `/v1/embeddings`). One process, one mode, so two
+  processes and ports.
+- Pooling merges per-token vectors into one: mean, cls, last. Must match
+  how the model was trained. Reranking uses rank pooling over [CLS].
+- Both embedding and reranker models use [CLS], the sequence-summary token:
+  embedding takes it as the text vector; reranker feeds query+document
+  together and compresses [CLS] into one relevance score.
+- `/health` reports service/model readiness; probe it at startup so an
+  unavailable model fails loudly instead of timing out.
+
+## 2026-12-19 — 3.2.2 directory layout design
+
+Language: Python (rank_bm25, jieba, numpy available; evaluation scripting is
+natural in Python; corpus is small and the bottleneck is model inference).
+Python convention, not Java src/main + src/test: package directory at repo
+root, tests/ and scripts/ beside it. Scripts are manually run tools, not
+imported by the gateway, so they stay out of the package.
+
+Design method: group what changes together. Ask which parts depend on
+external services, which are pure computation, what evaluation needs to
+switch on/off and time separately, and what is most likely to be replaced.
+
+Iterations:
+1. First draft: gateway manager + pipeline + server (Ollama/llama.cpp
+   scripts), per-component dirs each with api + models. Problems: the model
+   servers are external processes, not source code; two managers overlapped;
+   per-component models would collide and force format conversions between
+   stages; corpus loading and config were missing.
+2. Second draft: config and corpus parser inside the pipeline. Problems:
+   config is global (entry point needs it too); "parser" misnames corpus
+   loading, and evaluation scripts also need the corpus; one directory per
+   component is heavier than needed.
+3. Final: entry point named main.py (manager is too vague to show duty),
+   config.py and corpus.py at package level, pipeline manager plus one file
+   per stage, unified candidate format in types.py so stages only change
+   scores and order.
+
+Final layout:
+
+    gateway/
+      main.py
+      config.py
+      corpus.py
+      retrieval_pipeline/
+        manager.py
+        types.py
+        components/
+          bm25.py
+          embedding.py
+          rrf.py
+          reranker.py
+    tests/
+    scripts/
+
+### Structured logging
+- Plain logs are sentences for humans; structured logs are fields for
+  programs, one JSON object per line. Evaluation reads fields directly
+  instead of regex-scraping numbers out of sentences.
+- Per stage: stage, latency_ms, candidates_in, candidates_out. Manager adds
+  a summary line: total_ms, refused, top_score (for threshold calibration).
+- Rankings are results, not logs: results go to the caller, logs record the
+  process. Log raw per-request latency; P95 (whole pipeline for the report,
+  per stage for bottleneck hunting) is computed afterwards from raw values.
+- candidates_in/out shows how much each stage filters; refusal logging feeds
+  false-positive and false-refusal rates without reverse-engineering results.
+
+### Configuration loading
+- config.py is code that reads configuration; config.toml is the data file
+  (structured, committable); .env is flat KEY=value pairs, conventionally
+  for secrets, gitignored, loaded explicitly (--env-file for Docker,
+  python-dotenv locally).
+- Layering: config file holds defaults, environment variables override,
+  config.py is the only module that reads either. Priority: env > file >
+  code default.
+- Overrides are for environment differences: Docker reaching host models
+  (host.docker.internal instead of localhost), parameter sweeps in
+  evaluation, secrets that must never enter files or git.
+- Changing a config file baked into a Docker image needs a rebuild unless
+  the file is mounted from the host; environment variables are passed at
+  container start, which is why Docker favours them.
+
+### Docker in this project
+- Docker packages the program and its dependencies into an image that runs
+  in an isolated container: own filesystem and network, shared host kernel.
+- Here the gateway runs in the container; models stay on the host (Ollama,
+  llama.cpp) and are reached over HTTP via host.docker.internal.
+- Key reasons: reproducible delivery (image runs identically anywhere,
+  Level 4 deliverable) and isolation (the gateway can only reach model
+  services over HTTP, so the Tier 1 read-only boundary holds at deployment
+  level, not just in code). Server migration later is a side benefit.
+- When Docker is not worth it: direct hardware/GPU use, desktop GUI apps,
+  extreme latency sensitivity, single-machine small tools, state-heavy
+  services. Use it when reproducibility and isolation outweigh the extra
+  layer's complexity.
+- Files: image files are copied into a writable layer per container;
+  changes die with the container. A mount (bind mount for a host directory,
+  volume for Docker-managed storage) shares the same files both ways.
+  Host code changes need an image rebuild unless the code directory is
+  mounted. Containers are temporary by default; persist via mount or image.
+- Tier 2 fits the container boundary: database connection string via
+  environment variable, review layer is internal code. Only host-file or
+  local-tool access would need mounts or HTTP.
