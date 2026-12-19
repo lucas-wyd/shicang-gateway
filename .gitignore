@@ -1,0 +1,22 @@
+# Corpus snapshot and private data — never commit
+data/
+
+# Model weights
+*.gguf
+models/
+
+# Secrets
+.env
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Plan PDF (plan.md is the committed version)
+docs/*.pdf
+
+# macOS
+.DS_Store
