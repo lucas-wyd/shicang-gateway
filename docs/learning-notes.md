@@ -242,3 +242,27 @@ Final layout:
 - Tier 2 fits the container boundary: database connection string via
   environment variable, review layer is internal code. Only host-file or
   local-tool access would need mounts or HTTP.
+
+## 2026-12-22 — Refusal threshold
+
+### Calibrating the threshold
+- Run the 20 development tasks through the full pipeline and record the
+  reranker's top-1 score per task. Answerable tasks should score high,
+  unanswerable tasks low; the threshold sits between the two groups.
+- Cross-check against labels: the threshold should roughly separate best
+  entries graded 2/1+ (answer) from 1/0 (refuse).
+- Overlap is expected. Choosing the point is a trade-off: higher threshold
+  means fewer false recommendations but more false refusals, and the
+  reverse. Record the trade-off in the report.
+- Calibrate on the development set only. Tuning on the sealed 40 would
+  contaminate the final test.
+
+### Judging a new request
+- Run the pipeline, take the reranker's highest score: at or above the
+  threshold, return top 5 with field evidence; below it, refuse and log
+  the refusal.
+- Reranker scores are raw logits and can be negative, so the threshold may
+  be negative too. It is not a probability; it must be calibrated on this
+  corpus, never copied from elsewhere.
+- Stage 3A has no reranker yet (that is 3B); 3A only records per-task
+  score distributions, the threshold is formally set in 3B.
