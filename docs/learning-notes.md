@@ -264,5 +264,49 @@ Final layout:
 - Reranker scores are raw logits and can be negative, so the threshold may
   be negative too. It is not a probability; it must be calibrated on this
   corpus, never copied from elsewhere.
-- Stage 3A has no reranker yet (that is 3B); 3A only records per-task
+- Level 3A has no reranker yet (that is 3B); 3A only records per-task
   score distributions, the threshold is formally set in 3B.
+
+## 2026-12-22 — Config values vs code constants
+
+- Config holds what may change at deployment time and what the user may
+  legitimately change: file paths, ports, endpoints.
+- A module-level constant holds what the code itself knows, e.g.
+  EXPECTED_VERSION = 1 in corpus.py: which snapshot format this code can
+  read. Putting it in config would let a user edit the check away without
+  making the code able to read the new format.
+- Test: if changing the value requires changing code to stay correct, it is
+  a constant, not config. ALL_CAPS marks it as do-not-change; a format
+  upgrade changes it in the same commit as the code.
+
+## 2026-12-22 — Relative paths and working directory
+
+- A relative path in open() resolves against the process working directory
+  (cwd), where the command was run from, not the project root or the .py
+  file's location.
+- Convention for now: run from the project root, so config.toml and data/
+  resolve correctly. Stated in README, not enforced by code.
+- Production does not rely on a human remembering to cd: Docker WORKDIR
+  /app fixes cwd inside the container; systemd WorkingDirectory= does the
+  same on a server. Relative paths then work unchanged in both places as
+  long as the files are copied/mounted at the same relative location.
+- Relative paths are portable precisely because they do not hardcode one
+  machine's absolute path. For extra robustness, anchor to __file__ or pass
+  an absolute path via environment variable.
+
+## 2026-12-22 — Candidate carries the item, not a key
+
+- Candidate (types.py) holds source, item (the entry dict itself), score.
+  One stage's result is list[Candidate]; stage-level facts (latency,
+  candidates in/out) go to structured logs, not into Candidate.
+- Carry the item dict rather than its id: output needs title/link/field
+  evidence, and carrying the dict avoids a lookup back into the corpus at
+  the end. A dict in Candidate is a reference, not a copy, so it costs no
+  extra memory.
+- Carrying the list index is worst: still a key needing lookup, and fragile
+  because it depends on corpus list order; filtering or sorting breaks it.
+  Id is stable but still a key. Ranking: item dict > id > index.
+- No rank field: rank is the position in the list, computed with enumerate
+  during RRF. Do not store what can be derived, stored copies go stale.
+- Entry ids are UUID strings from the Shicang database, opaque identifiers
+  for matching and deduplication, never parsed.
