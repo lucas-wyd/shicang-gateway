@@ -1,1 +1,3 @@
 corpus_path = "data/corpus-snapshot-2026-12-18.json"
+ollama_endpoint = "http://localhost:11434"
+embedding_model = "bge-m3"
