@@ -310,3 +310,29 @@ Final layout:
   during RRF. Do not store what can be derived, stored copies go stale.
 - Entry ids are UUID strings from the Shicang database, opaque identifiers
   for matching and deduplication, never parsed.
+
+## 2026-12-23 — Class for state, function for pure transforms
+
+- BM25Retriever and EmbeddingRetriever are classes because they hold state
+  across calls: the BM25 index, the embedding matrix. Built once, queried
+  repeatedly; the class binds state and operations together.
+- RRF is a plain function: two candidate lists in, one merged list out, no
+  state kept between calls. Input fully determines output.
+- Rule: state that must survive across calls goes in a class; a pure
+  transform is a function.
+- Global variables can hold state but anyone can mutate them, tests pollute
+  each other, and two retrievers with different parameters cannot coexist.
+  A class instance keeps one copy of state with clear boundaries. Globals
+  are only for truly unique, unchanging values such as constants.
+
+## 2026-12-23 — Sorting dict keys by value with sorted(key=...)
+
+- `sorted(scores, key=scores.get, reverse=True)` returns the dict's keys
+  ordered by their values, highest first. Iterating a dict yields its keys;
+  `key=scores.get` tells sorted to rank each key by `scores[key]` instead
+  of by the key itself; `reverse=True` flips ascending to descending.
+- Used in RRF: accumulate fused scores in a dict keyed by item id (each
+  ranking scanned once, scores add up across rankings), then sort ids by
+  score and wrap them as Candidates.
+- `enumerate(ranking, start=1)` makes the counter the rank directly,
+  matching the RRF formula 1/(60+rank) with no off-by-one fix.
