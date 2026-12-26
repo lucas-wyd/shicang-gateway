@@ -9,7 +9,7 @@ class BM25Retriever:
 
     def __init__(self, items: list[dict]):
         if not items:
-            raise ValueError("embedding: items is empty")
+            raise ValueError("embedding error: 'items' is empty")
         self.items = items
 
         items_texts = [" ".join([

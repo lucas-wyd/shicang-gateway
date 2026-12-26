@@ -336,3 +336,21 @@ Final layout:
   score and wrap them as Candidates.
 - `enumerate(ranking, start=1)` makes the counter the rank directly,
   matching the RRF formula 1/(60+rank) with no off-by-one fix.
+
+## 2026-12-26 — Dependency injection: main assembles, manager orchestrates
+
+- RetrievalManager receives the two retriever instances in its constructor;
+  it does not build them. main.py is the assembly point: read config, load
+  corpus, build retrievers, pass them to the manager.
+- Why: tests can inject fake retrievers without a real Ollama; swapping a
+  retriever implementation does not touch the manager. If the manager built
+  its own retrievers it would need config, corpus path and endpoint details,
+  blurring its one job (orchestration).
+- The loaded corpus is not passed to the manager: its only use is building
+  the retrievers' indexes, and the items already live inside them.
+- Pure functions like fuse are imported and called, not injected: injection
+  is for stateful dependencies.
+- ThreadPoolExecutor: submit(fn, args) returns a Future immediately;
+  .result() blocks for the value. Two submits back to back run in parallel;
+  total time is the slower path, not the sum. Embedding search waits on
+  Ollama (I/O), releasing the GIL while waiting, so parallelism is real.

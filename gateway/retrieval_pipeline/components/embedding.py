@@ -11,7 +11,7 @@ class EmbeddingRetriever:
 
     def __init__(self, items: list[dict], endpoint: str, model: str):
         if not items or not endpoint or not model:
-            raise ValueError("embedding: items/endpoint/model is(are) empty")
+            raise ValueError("embedding error: items/endpoint/model is(are) empty")
         self.items = items
         self.endpoint = endpoint
         self.model = model
