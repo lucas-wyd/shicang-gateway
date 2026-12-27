@@ -1,6 +1,9 @@
 # Corpus snapshot and private data — never commit
 data/
 
+# Agent working files — never commit
+agent/
+
 # Model weights
 *.gguf
 models/

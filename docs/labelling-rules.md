@@ -38,13 +38,24 @@ be refused when the best entry is only grade 1 or 0.
   advice from it is generation, out of Tier 1 scope.
 - Retrieval uses frozen snapshot fields only; no web access during
   evaluation.
+- Labelling evidence: grades judge the frozen fields (title, description,
+  summary, note). Curator knowledge of the original link may override
+  only where the fields are silent (e.g. A28, A39, A44); each such case
+  is a declared limitation in the report.
 
 ## Pooling
 
-- Pool per task: top 20 from each system (BM25, vector, site search),
-  merged and deduplicated. Only pooled entries are labelled; entries
-  outside the pool default to grade 0. Labelling is blind to which system
-  surfaced an entry.
+- Pool per task: top 20 from each system (BM25, vector), merged and
+  deduplicated. Only pooled entries are labelled; entries outside the
+  pool default to grade 0. Labelling is blind to which system surfaced
+  an entry. (Amended 2026-12-27: site search dropped as a pooling
+  system; the development pool was built this way, and the sealed pool
+  must use the same method so scores stay comparable.)
+- Gap filling: after labelling, an independent reviewer reads the full
+  frozen corpus per task and flags relevant entries missing from the
+  pool; confirmed misses are added with grades. This is targeted, not
+  exhaustive, and is not reproducible across reviewers; the report must
+  state the actual method.
 - Residual check: 5 entries sampled at random from outside each pool.
   A sampled entry graded 1+ or 2 is added to the labels (pool expansion)
   and the task's scores are recomputed with the corrected denominator.

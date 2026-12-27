@@ -267,6 +267,7 @@ Final layout:
 - Level 3A has no reranker yet (that is 3B); 3A only records per-task
   score distributions, the threshold is formally set in 3B.
 
+
 ## 2026-12-22 — Config values vs code constants
 
 - Config holds what may change at deployment time and what the user may
@@ -354,3 +355,16 @@ Final layout:
   .result() blocks for the value. Two submits back to back run in parallel;
   total time is the slower path, not the sum. Embedding search waits on
   Ollama (I/O), releasing the GIL while waiting, so parallelism is real.
+
+## 2026-12-27 — nDCG 只看 relevance，1+ 按 1 分算
+
+- 1+ 和 1 的相关程度差不多，区别在能不能单独解决问题，那是
+  answerability，不是 relevance。
+- nDCG 回答“排序排得好不好”，按相关程度算；能不能答归拒答线管
+  （最高 1+/2 就答，最高 1 就拒）。
+- 1+ 若算 1.5 分，等于宣称它比 1 分相关 50%，没有依据；且会让
+  “1+ 排第 1、2 分排第 2”看起来接近完美，掩盖用户最想要的条目
+  被压下去。
+- 口径：relevance 映射 0→0、1→1、1+→1、2→2；可答性单独用
+  actionable Recall@10 报。Recall@10 两个都报：全部相关（1/1+/2）
+  测完整性，只算可答（1+/2）测实用性。

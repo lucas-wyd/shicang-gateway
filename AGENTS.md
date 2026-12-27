@@ -51,3 +51,8 @@ This is a guided-learning project at its beginning; the repository is essentiall
 - When implementation exists, cover normal retrieval, refusal, boundary inputs, model-service failure, and model/data version mismatch. Model-service failure must be visible rather than silently replaced by a fake result.
 - When the student corrects an implementation, first turn the correction into an automated test, lint rule, or check script, then fix the code. After every bug fix, state the cause and how it was fixed.
 - Evaluate whether work can be done without computer use or escalated permission before requesting either.
+
+## Agent working files
+
+- Do not drop working files (reviews, drafts, scratch output, audit reports) anywhere in this repository. All agent working files go in `agent/`, which is gitignored and not part of the project.
+- Project files (code, docs, scripts) are only added or changed when the student asks for that specific work.
