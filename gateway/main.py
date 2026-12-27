@@ -30,11 +30,13 @@ def main():
                 sys.exit(1)
 
             query = sys.argv[2]
+            reranker_endpoint = config.llama_cpp_endpoint
             embedding_endpoint = config.ollama_endpoint
             embedding_model = config.embedding_model
+            refusal_threshold = config.refusal_threshold
 
             try:
-                retrieval_manager = construct_retrieval_pipeline(corpus_items, embedding_endpoint, embedding_model)
+                retrieval_manager = construct_retrieval_pipeline(corpus_items, reranker_endpoint, embedding_endpoint, embedding_model, refusal_threshold)
                 retrieval_results = retrieval_manager.search(query, RETRIEVAL_TOPK)
                 print_retrieval_results(retrieval_results)
                 sys.exit(0)
@@ -45,19 +47,22 @@ def main():
             print("error: unknown command")
             sys.exit(1)
 
-def construct_retrieval_pipeline(items: list[dict], endpoint: str, model: str) -> RetrievalManager:
-    if not items or not endpoint or not model:
-        raise ValueError("construction error: corpus_items/embedding_endpoint/embedding_model field is(are) empty") 
+def construct_retrieval_pipeline(items: list[dict], reranker_endpoint: str, embedding_endpoint: str, embedding_model: str, refusal_threshold: float) -> RetrievalManager:
+    if not items or not reranker_endpoint or not embedding_endpoint or not embedding_model:
+        raise ValueError("construction error: corpus_items/reranker_endpoint/embedding_endpoint/embedding_model field is(are) empty") 
 
     bm25_retriever = BM25Retriever(items)
-    embedding_retriever = EmbeddingRetriever(items, endpoint, model)
-    retrieval_manager = RetrievalManager(bm25_retriever, embedding_retriever)
+    embedding_retriever = EmbeddingRetriever(items, embedding_endpoint, embedding_model)
+    retrieval_manager = RetrievalManager(bm25_retriever, embedding_retriever, reranker_endpoint, refusal_threshold)
 
     return retrieval_manager
 
 def print_retrieval_results(retrieval_results: list[Candidate]):
-    for candidate in retrieval_results:
-        print(f"title: {candidate.item["title"]}\nurl: {candidate.item["url"]}\nscore: {candidate.score:.4f}")
+    if not retrieval_results:
+        print("No relevant item(s) found")
+    else:
+        for candidate in retrieval_results:
+            print(f"title: {candidate.item["title"]}\nurl: {candidate.item["url"]}\nscore: {candidate.score:.4f}")
 
 if __name__ == "__main__": 
     main()

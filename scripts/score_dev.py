@@ -6,6 +6,7 @@ from gateway.corpus import load_corpus
 from gateway.retrieval_pipeline.components.bm25 import BM25Retriever
 from gateway.retrieval_pipeline.components.embedding import EmbeddingRetriever
 from gateway.retrieval_pipeline.components.rrf import fuse
+from gateway.retrieval_pipeline.components.reranker import rerank
 
 POOL_PATH = "data/pool-dev.md"
 RELEVANCE = {"0": 0, "1": 1, "1+": 1, "2": 2}
@@ -53,13 +54,14 @@ def main():
     embedding = EmbeddingRetriever(items, config.ollama_endpoint, config.embedding_model)
     tasks = load_pool(POOL_PATH)
 
-    systems = {"bm25": [], "embedding": [], "fusion": []}
+    systems = {"bm25": [], "embedding": [], "fusion": [], "rerank": []}
     for task_id, (query, grades) in sorted(tasks.items()):
         rankings = {
             "bm25": bm25.search(query, 20),
             "embedding": embedding.search(query, 20),
         }
         rankings["fusion"] = fuse([rankings["bm25"], rankings["embedding"]])
+        rankings["rerank"] = rerank(query, rankings["fusion"], config.llama_cpp_endpoint)
         print(task_id, query)
         for name, ranking in rankings.items():
             ids = [c.item["id"] for c in ranking]

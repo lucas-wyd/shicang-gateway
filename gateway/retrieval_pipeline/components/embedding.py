@@ -35,7 +35,7 @@ class EmbeddingRetriever:
         url = self.endpoint + "/api/embeddings"
 
         request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             data = json.load(response)
 
         embedding = data["embedding"]
