@@ -31,7 +31,7 @@ This is a guided-learning project at its beginning; the repository is essentiall
 - The evaluation protocol is settled: 60 real tasks split into 20 development tasks (14 answerable, 6 unanswerable) and 40 sealed tasks (30 answerable, 10 unanswerable), with 0/1/2 graded relevance and defined unanswerable-task rules.
 - Before running retrieval models, freeze the corpus and its schema, export time and hash, task split, labelling rules, and blind-pooling protocol. Preserve the frozen private materials securely outside the public repository; record shareable version identifiers or hashes without exposing their contents.
 - Use development tasks for iteration. Keep sealed tasks untouched until Stage 3C, after Stage 3B is complete and baseline implementations and parameters are frozen; never use sealed scores to tune the system.
-- For sealed evaluation, pool each frozen system's top 10, deduplicate, anonymise and shuffle before relevance labelling, then map labels back to systems. Keep out-of-pool spot checks. State that recall is based on an incomplete pool. Check unanswerable tasks against the whole corpus; otherwise mark them answer unknown and exclude them from the confirmed-unanswerable false-positive rate.
+- For sealed evaluation, use the same pooling method as the development set (docs/labelling-rules.md): top 20 from BM25 and vector systems, merged, deduplicated, shuffled for blind labelling, plus targeted gap filling by an independent reviewer and residual spot checks. State that recall is based on an incomplete pool.
 - Compare the site's search, BM25, vector-only, fusion, fusion plus reranking, and a feasible full-context local-model baseline. Report an unavailable or incomparable full-context baseline honestly; truncated input is not full context. Report nDCG@5, Recall@10, unanswerable false recommendations, per-task and per-stage results, and limitations. The +0.10 improvement target is a hypothesis, not a result to ensure.
 - Separate quality from performance reports. Preserve raw benchmark data, versions, measurement conditions, real failures, and abandoned alternatives without exposing private materials. Synthetic scaling data does not establish real-task relevance. Never fabricate evidence or overstate privacy, performance, or résumé claims.
 
@@ -51,3 +51,8 @@ This is a guided-learning project at its beginning; the repository is essentiall
 - When implementation exists, cover normal retrieval, refusal, boundary inputs, model-service failure, and model/data version mismatch. Model-service failure must be visible rather than silently replaced by a fake result.
 - When the student corrects an implementation, first turn the correction into an automated test, lint rule, or check script, then fix the code. After every bug fix, state the cause and how it was fixed.
 - Evaluate whether work can be done without computer use or escalated permission before requesting either.
+
+## Agent working files
+
+- Do not drop working files (reviews, drafts, scratch output, audit reports) anywhere in this repository. All agent working files go in `agent/`, which is gitignored and not part of the project.
+- Project files (code, docs, scripts) are only added or changed when the student asks for that specific work.

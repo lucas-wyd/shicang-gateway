@@ -242,3 +242,129 @@ Final layout:
 - Tier 2 fits the container boundary: database connection string via
   environment variable, review layer is internal code. Only host-file or
   local-tool access would need mounts or HTTP.
+
+## 2026-12-22 — Refusal threshold
+
+### Calibrating the threshold
+- Run the 20 development tasks through the full pipeline and record the
+  reranker's top-1 score per task. Answerable tasks should score high,
+  unanswerable tasks low; the threshold sits between the two groups.
+- Cross-check against labels: the threshold should roughly separate best
+  entries graded 2/1+ (answer) from 1/0 (refuse).
+- Overlap is expected. Choosing the point is a trade-off: higher threshold
+  means fewer false recommendations but more false refusals, and the
+  reverse. Record the trade-off in the report.
+- Calibrate on the development set only. Tuning on the sealed 40 would
+  contaminate the final test.
+
+### Judging a new request
+- Run the pipeline, take the reranker's highest score: at or above the
+  threshold, return top 5 with field evidence; below it, refuse and log
+  the refusal.
+- Reranker scores are raw logits and can be negative, so the threshold may
+  be negative too. It is not a probability; it must be calibrated on this
+  corpus, never copied from elsewhere.
+- Level 3A has no reranker yet (that is 3B); 3A only records per-task
+  score distributions, the threshold is formally set in 3B.
+
+
+## 2026-12-22 — Config values vs code constants
+
+- Config holds what may change at deployment time and what the user may
+  legitimately change: file paths, ports, endpoints.
+- A module-level constant holds what the code itself knows, e.g.
+  EXPECTED_VERSION = 1 in corpus.py: which snapshot format this code can
+  read. Putting it in config would let a user edit the check away without
+  making the code able to read the new format.
+- Test: if changing the value requires changing code to stay correct, it is
+  a constant, not config. ALL_CAPS marks it as do-not-change; a format
+  upgrade changes it in the same commit as the code.
+
+## 2026-12-22 — Relative paths and working directory
+
+- A relative path in open() resolves against the process working directory
+  (cwd), where the command was run from, not the project root or the .py
+  file's location.
+- Convention for now: run from the project root, so config.toml and data/
+  resolve correctly. Stated in README, not enforced by code.
+- Production does not rely on a human remembering to cd: Docker WORKDIR
+  /app fixes cwd inside the container; systemd WorkingDirectory= does the
+  same on a server. Relative paths then work unchanged in both places as
+  long as the files are copied/mounted at the same relative location.
+- Relative paths are portable precisely because they do not hardcode one
+  machine's absolute path. For extra robustness, anchor to __file__ or pass
+  an absolute path via environment variable.
+
+## 2026-12-22 — Candidate carries the item, not a key
+
+- Candidate (types.py) holds source, item (the entry dict itself), score.
+  One stage's result is list[Candidate]; stage-level facts (latency,
+  candidates in/out) go to structured logs, not into Candidate.
+- Carry the item dict rather than its id: output needs title/link/field
+  evidence, and carrying the dict avoids a lookup back into the corpus at
+  the end. A dict in Candidate is a reference, not a copy, so it costs no
+  extra memory.
+- Carrying the list index is worst: still a key needing lookup, and fragile
+  because it depends on corpus list order; filtering or sorting breaks it.
+  Id is stable but still a key. Ranking: item dict > id > index.
+- No rank field: rank is the position in the list, computed with enumerate
+  during RRF. Do not store what can be derived, stored copies go stale.
+- Entry ids are UUID strings from the Shicang database, opaque identifiers
+  for matching and deduplication, never parsed.
+
+## 2026-12-23 — Class for state, function for pure transforms
+
+- BM25Retriever and EmbeddingRetriever are classes because they hold state
+  across calls: the BM25 index, the embedding matrix. Built once, queried
+  repeatedly; the class binds state and operations together.
+- RRF is a plain function: two candidate lists in, one merged list out, no
+  state kept between calls. Input fully determines output.
+- Rule: state that must survive across calls goes in a class; a pure
+  transform is a function.
+- Global variables can hold state but anyone can mutate them, tests pollute
+  each other, and two retrievers with different parameters cannot coexist.
+  A class instance keeps one copy of state with clear boundaries. Globals
+  are only for truly unique, unchanging values such as constants.
+
+## 2026-12-23 — Sorting dict keys by value with sorted(key=...)
+
+- `sorted(scores, key=scores.get, reverse=True)` returns the dict's keys
+  ordered by their values, highest first. Iterating a dict yields its keys;
+  `key=scores.get` tells sorted to rank each key by `scores[key]` instead
+  of by the key itself; `reverse=True` flips ascending to descending.
+- Used in RRF: accumulate fused scores in a dict keyed by item id (each
+  ranking scanned once, scores add up across rankings), then sort ids by
+  score and wrap them as Candidates.
+- `enumerate(ranking, start=1)` makes the counter the rank directly,
+  matching the RRF formula 1/(60+rank) with no off-by-one fix.
+
+## 2026-12-26 — Dependency injection: main assembles, manager orchestrates
+
+- RetrievalManager receives the two retriever instances in its constructor;
+  it does not build them. main.py is the assembly point: read config, load
+  corpus, build retrievers, pass them to the manager.
+- Why: tests can inject fake retrievers without a real Ollama; swapping a
+  retriever implementation does not touch the manager. If the manager built
+  its own retrievers it would need config, corpus path and endpoint details,
+  blurring its one job (orchestration).
+- The loaded corpus is not passed to the manager: its only use is building
+  the retrievers' indexes, and the items already live inside them.
+- Pure functions like fuse are imported and called, not injected: injection
+  is for stateful dependencies.
+- ThreadPoolExecutor: submit(fn, args) returns a Future immediately;
+  .result() blocks for the value. Two submits back to back run in parallel;
+  total time is the slower path, not the sum. Embedding search waits on
+  Ollama (I/O), releasing the GIL while waiting, so parallelism is real.
+
+## 2026-12-27 — nDCG 只看 relevance，1+ 按 1 分算
+
+- 1+ 和 1 的相关程度差不多，区别在能不能单独解决问题，那是
+  answerability，不是 relevance。
+- nDCG 回答“排序排得好不好”，按相关程度算；能不能答归拒答线管
+  （最高 1+/2 就答，最高 1 就拒）。
+- 1+ 若算 1.5 分，等于宣称它比 1 分相关 50%，没有依据；且会让
+  “1+ 排第 1、2 分排第 2”看起来接近完美，掩盖用户最想要的条目
+  被压下去。
+- 口径：relevance 映射 0→0、1→1、1+→1、2→2；可答性单独用
+  actionable Recall@10 报。Recall@10 两个都报：全部相关（1/1+/2）
+  测完整性，只算可答（1+/2）测实用性。
