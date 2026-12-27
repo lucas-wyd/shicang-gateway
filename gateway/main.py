@@ -59,4 +59,5 @@ def print_retrieval_results(retrieval_results: list[Candidate]):
     for candidate in retrieval_results:
         print(f"title: {candidate.item["title"]}\nurl: {candidate.item["url"]}\nscore: {candidate.score:.4f}")
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": 
+    main()

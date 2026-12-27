@@ -1,0 +1,93 @@
+import math
+import re
+
+from gateway.config import load_config
+from gateway.corpus import load_corpus
+from gateway.retrieval_pipeline.components.bm25 import BM25Retriever
+from gateway.retrieval_pipeline.components.embedding import EmbeddingRetriever
+from gateway.retrieval_pipeline.components.rrf import fuse
+
+POOL_PATH = "data/pool-dev.md"
+RELEVANCE = {"0": 0, "1": 1, "1+": 1, "2": 2}
+
+
+def load_pool(path):
+    text = open(path).read()
+    tasks = {}
+    for section in re.split(r"\n## ", text):
+        m = re.match(r"([AU]\d+) (.+)", section)
+        if not m:
+            continue
+        grades = {}
+        for grade, item_id in re.findall(
+            r"- grade=([^ |]*) \| .+\n  desc: .+\n  tags: .+\n  id: (\S+)",
+            section,
+        ):
+            grades[item_id] = grade
+        tasks[m.group(1)] = (m.group(2), grades)
+    return tasks
+
+
+def ndcg_at_5(ranking_ids, grades):
+    dcg = sum(
+        RELEVANCE[grades.get(i, "0")] / math.log2(rank + 1)
+        for rank, i in enumerate(ranking_ids[:5], start=1)
+    )
+    ideal = sorted((RELEVANCE[g] for g in grades.values()), reverse=True)[:5]
+    idcg = sum(rel / math.log2(rank + 1) for rank, rel in enumerate(ideal, start=1))
+    return dcg / idcg if idcg else None
+
+
+def recall_at_10(ranking_ids, grades, wanted):
+    total = sum(1 for g in grades.values() if g in wanted)
+    if not total:
+        return None
+    hit = sum(1 for i in ranking_ids[:10] if grades.get(i, "0") in wanted)
+    return hit / total
+
+
+def main():
+    config = load_config()
+    items = load_corpus(config.corpus_path)
+    bm25 = BM25Retriever(items)
+    embedding = EmbeddingRetriever(items, config.ollama_endpoint, config.embedding_model)
+    tasks = load_pool(POOL_PATH)
+
+    systems = {"bm25": [], "embedding": [], "fusion": []}
+    for task_id, (query, grades) in sorted(tasks.items()):
+        rankings = {
+            "bm25": bm25.search(query, 20),
+            "embedding": embedding.search(query, 20),
+        }
+        rankings["fusion"] = fuse([rankings["bm25"], rankings["embedding"]])
+        print(task_id, query)
+        for name, ranking in rankings.items():
+            ids = [c.item["id"] for c in ranking]
+            score = (
+                ndcg_at_5(ids, grades),
+                recall_at_10(ids, grades, {"1", "1+", "2"}),
+                recall_at_10(ids, grades, {"1+", "2"}),
+            )
+            systems[name].append(score)
+            print(
+                f"  {name:9s} nDCG@5={score[0]} "
+                f"Recall@10={score[1]} actionable={score[2]}"
+            )
+
+    print("\nmean over answerable tasks (A*)")
+    answerable = [i for i, t in enumerate(sorted(tasks)) if t.startswith("A")]
+    for name, scores in systems.items():
+        picked = [scores[i] for i in answerable]
+        means = [
+            sum(s[k] for s in picked if s[k] is not None)
+            / sum(1 for s in picked if s[k] is not None)
+            for k in range(3)
+        ]
+        print(
+            f"{name:9s} nDCG@5={means[0]:.3f} "
+            f"Recall@10={means[1]:.3f} actionable={means[2]:.3f}"
+        )
+
+
+if __name__ == "__main__":
+    main()
