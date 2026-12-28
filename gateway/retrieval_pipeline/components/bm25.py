@@ -1,4 +1,5 @@
 import jieba
+import logging
 import numpy as np
 from rank_bm25 import BM25Okapi
 from gateway.retrieval_pipeline.types import Candidate
@@ -8,8 +9,10 @@ class BM25Retriever:
     items: list[dict]
 
     def __init__(self, items: list[dict]):
+        jieba.setLogLevel(logging.WARNING)
+
         if not items:
-            raise ValueError("embedding error: 'items' is empty")
+            raise ValueError("bm25 error: 'items' is empty")
         self.items = items
 
         items_texts = [" ".join([
@@ -34,5 +37,9 @@ class BM25Retriever:
         scores = self.index.get_scores(tokenized_query)
         order_top_k = np.argsort(scores)[::-1][:top_k]
         candidates = [Candidate(source="bm25", item=self.items[i], score=float(scores[i])) for i in order_top_k if scores[i] > 0]
+
         return candidates
+
+    def get_corpus_size(self):
+        return len(self.items)
 

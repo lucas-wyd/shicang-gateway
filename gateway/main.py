@@ -1,4 +1,5 @@
 import sys
+import logging
 from gateway.config import load_config
 from gateway.corpus import load_corpus
 from gateway.retrieval_pipeline.types import Candidate
@@ -6,10 +7,13 @@ from gateway.retrieval_pipeline.components.bm25 import BM25Retriever
 from gateway.retrieval_pipeline.components.embedding import EmbeddingRetriever
 from gateway.retrieval_pipeline.retrieval_manager import RetrievalManager
 
+
 CONFIG_PATH = "config.toml"
 RETRIEVAL_TOPK = 5
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
     if len(sys.argv) < 2:
         print("usage: python -m gateway.main <subcommand> [args]")
         sys.exit(1)
@@ -62,7 +66,7 @@ def print_retrieval_results(retrieval_results: list[Candidate]):
         print("No relevant item(s) found")
     else:
         for candidate in retrieval_results:
-            print(f"title: {candidate.item["title"]}\nurl: {candidate.item["url"]}\nscore: {candidate.score:.4f}")
+            print(f"title: {candidate.item["title"]}\ndescription: {candidate.item["description"]}\ntags: {" ".join(candidate.item["tags"])}\nurl: {candidate.item["url"]}\nscore: {candidate.score:.4f}\n")
 
 if __name__ == "__main__": 
     main()
