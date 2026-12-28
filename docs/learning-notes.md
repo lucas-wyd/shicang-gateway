@@ -198,13 +198,28 @@ Final layout:
 - Plain logs are sentences for humans; structured logs are fields for
   programs, one JSON object per line. Evaluation reads fields directly
   instead of regex-scraping numbers out of sentences.
-- Per stage: stage, latency_ms, candidates_in, candidates_out. Manager adds
-  a summary line: total_ms, refused, top_score (for threshold calibration).
+- Per stage: stage, latency_ms, candidates_in, candidates_out. Stage names
+  are bm25, embedding, rrf, reranker, plus a final summary line. Manager
+  adds a summary line: total_ms, refused, top_score (for threshold
+  calibration).
 - Rankings are results, not logs: results go to the caller, logs record the
   process. Log raw per-request latency; P95 (whole pipeline for the report,
   per stage for bottleneck hunting) is computed afterwards from raw values.
 - candidates_in/out shows how much each stage filters; refusal logging feeds
   false-positive and false-refusal rates without reverse-engineering results.
+  Example: bm25 in=137 out=20, embedding in=137 out=20, rrf in=40
+  out=31, reranker in=31 out=31, summary out=5. When results look wrong,
+  this chain shows which stage lost candidates.
+- top_score is the reranker's best score for the query. It explains why
+  this request was answered or refused (above or below the threshold) and
+  builds a real score distribution for later threshold review, without
+  re-running queries to collect one.
+- Threshold filtering and top-k truncation are not part of the reranker
+  stage: the reranker only reorders and scores (in = out). Filtering is
+  the manager's refusal decision, recorded in the summary line
+  (refused, top_score, final candidates_out). Mixing them would hide
+  whether a candidate vanished because the model dropped it or because
+  the threshold filtered it.
 
 ### Configuration loading
 - config.py is code that reads configuration; config.toml is the data file
@@ -356,15 +371,51 @@ Final layout:
   total time is the slower path, not the sum. Embedding search waits on
   Ollama (I/O), releasing the GIL while waiting, so parallelism is real.
 
-## 2026-12-27 — nDCG 只看 relevance，1+ 按 1 分算
+## 2026-12-27 — nDCG measures relevance only; 1+ counts as 1
 
-- 1+ 和 1 的相关程度差不多，区别在能不能单独解决问题，那是
-  answerability，不是 relevance。
-- nDCG 回答“排序排得好不好”，按相关程度算；能不能答归拒答线管
-  （最高 1+/2 就答，最高 1 就拒）。
-- 1+ 若算 1.5 分，等于宣称它比 1 分相关 50%，没有依据；且会让
-  “1+ 排第 1、2 分排第 2”看起来接近完美，掩盖用户最想要的条目
-  被压下去。
-- 口径：relevance 映射 0→0、1→1、1+→1、2→2；可答性单独用
-  actionable Recall@10 报。Recall@10 两个都报：全部相关（1/1+/2）
-  测完整性，只算可答（1+/2）测实用性。
+- 1+ and 1 are similar in relevance; they differ in whether the entry
+  alone can solve the task. That is answerability, not relevance.
+- nDCG answers "how well is this ranked", scored by relevance;
+  answerability is governed by the refusal line (best entry 1+/2
+  answers, best entry 1 refuses).
+- Counting 1+ as 1.5 would claim it is 50% more relevant than 1 with
+  no basis, and would make "1+ first, grade 2 second" look near-perfect,
+  hiding that the entry the user wants most was pushed down.
+- Convention: relevance mapping 0→0, 1→1, 1+→1, 2→2; answerability
+  reported separately as actionable Recall@10. Recall@10 is reported
+  both ways: all relevant (1/1+/2) measures completeness, actionable
+  only (1+/2) measures usefulness.
+
+## 2026-12-28 — JSON is a string; dumps / loads directions
+
+- JSON is a text format: in files, over the network, and in logs it is
+  a string (str) or bytes. A dict is a Python object, usable only
+  inside the program.
+- `json.dumps(dict)`: dict to JSON string. The s stands for string.
+  Sending a request adds `.encode("utf-8")` to get bytes; structured
+  logging hands the string directly to `logger.info()`.
+- `json.loads(str)`: JSON string back to dict. Reading a file or
+  response body uses `json.load(file)` without the s, because it reads
+  a file object, not a string.
+- Passing a dict straight to `logger.info()` does not error, but it
+  prints Python syntax (single quotes), not standard JSON, which is
+  hard to parse later. Always dumps first.
+
+## 2026-12-28 — Timing wrapper in the manager, not component return values
+
+- First version put timing inside the bm25/embedding components,
+  changing `search` from returning `list[Candidate]` to
+  `(candidates, latency_ms)`. Problems: scripts (make_pool /
+  score_dev / top_scores) call `search` directly and treat the result
+  as a list, so all of them break; and the components start caring
+  about logging, dirtying their one job.
+- Fix: components go back to returning only the candidate list. The
+  manager wraps the call in `timed_search`, which records the start
+  inside the thread, calls `retriever.search`, computes latency, and
+  returns `tuple[list[Candidate], float]` to the main thread.
+- Timing must happen inside the thread: stamping the second stage's
+  end time in the main thread after waiting for the first result
+  counts waiting time as the second stage's latency.
+- Principle: changing the observed object's interface for observation
+  (logging/timing) spreads the cost to every caller; wrapping at the
+  caller keeps the cost at the caller.

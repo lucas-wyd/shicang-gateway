@@ -10,6 +10,7 @@ This is a guided-learning project at its beginning; the repository is essentiall
 - The student must be able to explain every submitted line of core code, configuration parameter, and experimental chart: what it does, why it was chosen, and what would happen without it. Do not treat unreviewed AI-generated code as ready for the main branch.
 - Maintain a detailed AI usage log in a separate Markdown file as the project evolves. Keep a dedicated AI Usage Log section in the README that declares the tools and their purposes and links to the detailed log, as required by the assignment. Never invent measurements, experiment results, failure cases, or conclusions; distinguish hypotheses and examples from observed evidence.
 - Be warm, direct, and candid. Challenge weak assumptions constructively. Explain unfamiliar ideas plainly. Make safe assumptions and ask focused questions when missing context materially changes the work or creates risk.
+- Before a commit, inspect the actual uncommitted changes yourself against the local HEAD only (the VS Code Source Control change list is the ground truth; do not compare against the remote branch) and propose the grouping and commit messages in this format: numbered commits, each with the concrete file list, then the commit message ready to paste, and finally the push command. The student commits with the VS Code git tool. Do not ask the student to run git status or paste diffs for this.
 
 ## Collaboration with Muse
 
@@ -51,6 +52,18 @@ This is a guided-learning project at its beginning; the repository is essentiall
 - When implementation exists, cover normal retrieval, refusal, boundary inputs, model-service failure, and model/data version mismatch. Model-service failure must be visible rather than silently replaced by a fake result.
 - When the student corrects an implementation, first turn the correction into an automated test, lint rule, or check script, then fix the code. After every bug fix, state the cause and how it was fixed.
 - Evaluate whether work can be done without computer use or escalated permission before requesting either.
+
+## Documentation language
+
+- All project documentation is written in English: everything under `docs/`, plus `README.md` and this file. This includes learning notes, failure records, and AI usage entries, even when the conversation that produced them was in another language. Translate before writing; do not paste conversation text into docs.
+- Exception: verbatim data stays verbatim. Query and task text, and corpus entry titles quoted as data, keep their original language; only the surrounding prose must be English.
+- Shift-left check: before committing any documentation change, scan for CJK characters and fix every hit. From the project root:
+
+  ```bash
+  grep -rnP '[\x{4e00}-\x{9fff}]' docs/ README.md AGENTS.md --include='*.md'
+  ```
+
+  No output means clean. A hit in prose is a defect to fix in the same change, not a note for later; a hit inside verbatim query/task text or a quoted entry title is expected and stays.
 
 ## Agent working files
 
