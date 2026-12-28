@@ -13,19 +13,29 @@ RELEVANCE = {"0": 0, "1": 1, "1+": 1, "2": 2}
 
 
 def load_pool(path):
-    text = open(path).read()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
     tasks = {}
     for section in re.split(r"\n## ", text):
         m = re.match(r"([AU]\d+) (.+)", section)
         if not m:
             continue
+        task_id = m.group(1)
         grades = {}
         for grade, item_id in re.findall(
-            r"- grade=([^ |]*) \| .+\n  desc: .+\n  tags: .+\n  id: (\S+)",
+            r"- grade=(\S+) \|.*\n  desc:.*\n  tags:.*\n  id: (\S+)",
             section,
         ):
+            if grade not in RELEVANCE:
+                raise ValueError(f"{task_id}: unknown grade {grade!r}")
             grades[item_id] = grade
-        tasks[m.group(1)] = (m.group(2), grades)
+        expected = section.count("- grade=")
+        if len(grades) != expected:
+            raise ValueError(
+                f"{task_id}: parsed {len(grades)} judgments, "
+                f"expected {expected}"
+            )
+        tasks[task_id] = (m.group(2), grades)
     return tasks
 
 
