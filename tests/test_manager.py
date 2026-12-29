@@ -62,6 +62,11 @@ class TestManager(unittest.TestCase):
         self.assertEqual([c.item["id"] for c in result], [])
 
 
+    def test_empty_query_raises(self):
+        retrieval_manager = RetrievalManager(FakeRetriever([]), FakeRetriever([]), "http://localhost:8080", -2.4)
+        with self.assertRaises(ValueError):
+            retrieval_manager.search("   ")
+
     def test_score_exactly_at_threshold_is_kept(self):
         bm25_retriever = FakeRetriever([candidate("a", 3.0), candidate("b", 2.0)])
         embedding_retriever = FakeRetriever([candidate("b", 0.9), candidate("c", 0.8)])

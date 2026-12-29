@@ -42,6 +42,15 @@ class TestRerank(unittest.TestCase):
         self.assertEqual([c.score for c in ranked], [0.9, 0.1, -3.0])
         self.assertTrue(all(c.source == "reranker" for c in ranked))
 
+    def test_malformed_response_raises_value_error(self):
+        fake_response = io.BytesIO(json.dumps({"unexpected": []}).encode("utf-8"))
+        with patch(
+            "gateway.retrieval_pipeline.components.reranker.urllib.request.urlopen",
+            return_value=fake_response,
+        ):
+            with self.assertRaises(ValueError):
+                rerank("query", [candidate("a")], "http://localhost:8080")
+
     def test_empty_candidates_raises(self):
         with self.assertRaises(ValueError):
             rerank("query", [], "http://localhost:8080")

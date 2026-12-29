@@ -1,3 +1,5 @@
+import io
+import json
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +61,15 @@ class TestEmbeddingRetriever(unittest.TestCase):
         self.assertAlmostEqual(ranking[0].score, 1.0)
         self.assertAlmostEqual(ranking[1].score, 0.6)
         self.assertTrue(all(c.source == "embedding" for c in ranking))
+
+    def test_malformed_response_raises_value_error(self):
+        fake_response = io.BytesIO(json.dumps({"unexpected": []}).encode("utf-8"))
+        with patch(
+            "gateway.retrieval_pipeline.components.embedding.urllib.request.urlopen",
+            return_value=fake_response,
+        ):
+            with self.assertRaises(ValueError):
+                EmbeddingRetriever(ITEMS, "http://localhost:11434", "bge-m3")
 
     def test_empty_items_raises(self):
         with self.assertRaises(ValueError):
