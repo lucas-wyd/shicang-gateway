@@ -23,8 +23,11 @@ def rerank(query: str, candidates: list[Candidate], endpoint: str) -> list[Candi
     with urllib.request.urlopen(request, timeout=30) as response:
         data = json.load(response)
 
-    results = data["results"]
-    results = sorted(results, key=lambda result: result["relevance_score"], reverse=True)
-    candidates = [Candidate(source="reranker", item=items[result["index"]], score=result["relevance_score"]) for result in results]
+    try:
+        results = data["results"]
+        results = sorted(results, key=lambda result: result["relevance_score"], reverse=True)
+        candidates = [Candidate(source="reranker", item=items[result["index"]], score=result["relevance_score"]) for result in results]
+    except (KeyError, IndexError, TypeError) as e:
+        raise ValueError(f"reranker error: malformed response: {e}") from e
 
     return candidates

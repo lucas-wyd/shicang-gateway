@@ -25,6 +25,8 @@ class RetrievalManager:
         self.refusal_threshold = refusal_threshold
 
     def search(self, query: str, top_k=5) -> list[Candidate]:
+        if not query.strip():
+            raise ValueError("retrieval error: query is empty")
         total_start = time.perf_counter()
 
         with ThreadPoolExecutor(max_workers=2) as pool:

@@ -38,7 +38,12 @@ class EmbeddingRetriever:
         with urllib.request.urlopen(request, timeout=30) as response:
             data = json.load(response)
 
-        embedding = data["embedding"]
+        try:
+            embedding = data["embedding"]
+        except (KeyError, TypeError) as e:
+            raise ValueError(f"embedding error: malformed response: {e}") from e
+        if not embedding:
+            raise ValueError("embedding error: malformed response: empty embedding")
 
         return embedding
 
