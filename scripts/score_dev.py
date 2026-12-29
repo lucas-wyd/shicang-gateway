@@ -16,7 +16,7 @@ def load_pool(path):
     with open(path, encoding="utf-8") as f:
         text = f.read()
     tasks = {}
-    for section in re.split(r"\n## ", text):
+    for section in re.split(r"(?m)^## ", text):
         m = re.match(r"([AU]\d+) (.+)", section)
         if not m:
             continue
