@@ -419,3 +419,51 @@ Final layout:
 - Principle: changing the observed object's interface for observation
   (logging/timing) spreads the cost to every caller; wrapping at the
   caller keeps the cost at the caller.
+
+## 2026-12-29 — Deciding what to test
+
+- Ask three questions. (1) Would a bug here fail silently, returning
+  wrong results without an error? Those are the highest-value tests
+  (reranker index mapping, pool parsing swallowing a judgment,
+  threshold filtering inverted). Code that crashes loudly needs less
+  testing because the failure announces itself.
+- (2) Is this a promised behaviour: given this input, this output,
+  these inputs raise? Test the promise, not the internals. Internals
+  may change in a refactor; the promise must not. Tests pinned to
+  internals go red on every refactor without proving anything broke.
+- (3) Where are the boundaries? Empty list, empty string, exactly
+  at the threshold, single element, all-zero scores. The normal path
+  gets exercised by hand constantly; bugs hide at the edges.
+- Do not test third-party libraries (jieba tokenisation is jieba's
+  problem), do not test model quality in unit tests (that is the
+  evaluation set's job), and do not chase coverage numbers: tests
+  written for coverage prove code runs, not that behaviour is right.
+- One line: test silent-failure promises and boundaries, not
+  implementation details and other people's code.
+
+## 2026-12-29 — Mocking with patch: replace only the outside world
+
+- Problem: code under test calls something external and
+  non-deterministic (an HTTP request to llama-server, an embedding
+  call to Ollama). A unit test must not depend on a server being up
+  or on model outputs.
+- `unittest.mock.patch(target, return_value=...)` temporarily
+  replaces a function with a fake that returns a preset value
+  without executing the real code. Inside the `with` block the
+  replacement is active; leaving the block restores the original,
+  so other tests are unaffected.
+- Patch where the function is used, not where it is defined. The
+  manager test patches
+  `gateway.retrieval_pipeline.retrieval_manager.rerank` because
+  that is the reference the manager actually calls; patching the
+  reranker component's own module would leave the manager's
+  imported reference untouched.
+- The fake returns exactly the shape the real function returns
+  (preset Candidates with preset scores, or a BytesIO of preset
+  JSON for urlopen), so everything downstream runs for real:
+  fusion, threshold filtering, refusal. Only the outside world is
+  acting; the logic under test is genuine.
+- Same idea for fake objects: a FakeRetriever with only `search`
+  and `get_corpus_size` methods satisfies the manager because
+  Python checks behaviour, not class (duck typing). No need to
+  construct the real retriever or its index.
