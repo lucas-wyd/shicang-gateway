@@ -467,3 +467,27 @@ Final layout:
   and `get_corpus_size` methods satisfies the manager because
   Python checks behaviour, not class (duck typing). No need to
   construct the real retriever or its index.
+
+## 2026-12-29 — YAML and the CI workflow
+
+- YAML is a configuration file format: `key: value` pairs, nesting
+  by indentation, lists marked with `-`. No braces or quotes
+  needed; it reads like an outline. Same job as config.toml,
+  different syntax. Common in CI, Docker Compose, Kubernetes.
+  Trap: indentation must be spaces, never tabs; wrong indentation
+  silently changes the structure.
+- `.github/workflows/tests.yml` tells GitHub Actions: on push and
+  pull_request, on a clean Ubuntu machine, check out the code,
+  install Python 3.12, `pip install -r requirements.txt`, run
+  `python -m unittest discover tests -v`. A red cross on the
+  commit or PR means tests failed before merge.
+- `actions/checkout@v4` downloads the repo onto the CI machine at
+  the pushed commit, like a `git clone` there; the machine starts
+  empty, so without this step there is no code to test. `@v4` pins
+  the action's version so upstream upgrades cannot silently change
+  behaviour.
+- CI only sees git-tracked files. `data/` and `agent/` are
+  gitignored and never reach the CI machine; the tests need no
+  private files or secrets because they use synthetic items and
+  mocks. If a future test needs private-shaped data, make a
+  synthetic fixture instead of shipping the real file.
