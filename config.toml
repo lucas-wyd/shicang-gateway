@@ -1,3 +1,5 @@
 corpus_path = "data/corpus-snapshot-2026-12-18.json"
+llama_cpp_endpoint = "http://localhost:8080"
 ollama_endpoint = "http://localhost:11434"
 embedding_model = "bge-m3"
+refusal_threshold = -2.4

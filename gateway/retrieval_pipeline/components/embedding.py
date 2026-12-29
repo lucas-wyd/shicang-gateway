@@ -35,10 +35,15 @@ class EmbeddingRetriever:
         url = self.endpoint + "/api/embeddings"
 
         request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             data = json.load(response)
 
-        embedding = data["embedding"]
+        try:
+            embedding = data["embedding"]
+        except (KeyError, TypeError) as e:
+            raise ValueError(f"embedding error: malformed response: {e}") from e
+        if not embedding:
+            raise ValueError("embedding error: malformed response: empty embedding")
 
         return embedding
 
@@ -50,5 +55,9 @@ class EmbeddingRetriever:
         scores = self.items_embeddings_normalized @ query_embedding_normalized 
         order_top_k = np.argsort(scores)[::-1][:top_k]
         candidates = [Candidate(source="embedding", item=self.items[i], score=float(scores[i])) for i in order_top_k if scores[i] > 0]
+
         return candidates
+
+    def get_corpus_size(self):
+        return len(self.items)
 

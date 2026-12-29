@@ -29,8 +29,8 @@ be refused when the best entry is only grade 1 or 0.
 
 - Broad tasks (A3, A17, A26, A44): a general directory entry that contains
   a usable path to the topic is 1+, a directly on-topic entry is 2.
-- A19: reference date 2026-12-18; "下学期" means Y3S2.
-- A31 (find-all): every 宝玉 + agent entry is grade 2; completeness is
+- A19: reference date 2026-12-18; "next semester" in the task means Y3S2.
+- A31 (find-all): every Baoyu + agent entry is grade 2; completeness is
   measured by Recall@10, no special rule.
 - A39: reproduction status is not in the frozen fields; labelling uses
   curator knowledge, and the report must state this limitation.
