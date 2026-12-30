@@ -1,0 +1,12 @@
+{
+  "name": "shicang-gateway",
+  "private": true,
+  "description": "Node dependencies are only for scripts/site_search_baseline.mjs (site-search baseline replica). The gateway itself is Python.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "minisearch": "7.3.0"
+  }
+}
