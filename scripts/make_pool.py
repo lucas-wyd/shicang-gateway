@@ -1,5 +1,6 @@
 import random
 import re
+import sys
 
 from gateway.config import load_config
 from gateway.corpus import load_corpus
@@ -8,22 +9,21 @@ from gateway.retrieval_pipeline.components.embedding import EmbeddingRetriever
 from gateway.retrieval_pipeline.components.rrf import fuse
 
 TASKS_PATH = "data/evaluation-tasks.md"
-POOL_PATH = "data/pool-dev.md"
 TOP_K = 20
 RESIDUAL_COUNT = 5
-SEED = 20261226
+SEEDS = {"dev": 20261226, "sealed": 20261229}
+SECTIONS = {"dev": "## Development set", "sealed": "## Sealed set"}
+POOL_PATHS = {"dev": "data/pool-dev.md", "sealed": "data/pool-sealed.md"}
 
 
-def load_dev_tasks(path):
+def load_tasks(path, split):
     tasks = []
-    in_dev = False
+    in_section = False
     with open(path, encoding="utf-8") as f:
         for line in f:
-            if line.startswith("## Development set"):
-                in_dev = True
-            elif line.startswith("## Sealed set"):
-                break
-            elif in_dev:
+            if line.startswith("## "):
+                in_section = line.startswith(SECTIONS[split])
+            elif in_section:
                 match = re.match(r"- ([AU]\d+)\. (.+)", line.strip())
                 if match:
                     tasks.append((match.group(1), match.group(2)))
@@ -31,14 +31,18 @@ def load_dev_tasks(path):
 
 
 def main():
+    split = sys.argv[1] if len(sys.argv) > 1 else "dev"
+    if split not in SECTIONS:
+        raise SystemExit(f"usage: python -m scripts.make_pool [dev|sealed]")
     config = load_config()
     items = load_corpus(config.corpus_path)
     bm25 = BM25Retriever(items)
     embedding = EmbeddingRetriever(items, config.ollama_endpoint, config.embedding_model)
-    tasks = load_dev_tasks(TASKS_PATH)
-    rng = random.Random(SEED)
+    tasks = load_tasks(TASKS_PATH, split)
+    rng = random.Random(SEEDS[split])
 
-    lines = ["# Development pool", "", "Fill grade with 0, 1, 1+ or 2.", ""]
+    title = "Development" if split == "dev" else "Sealed"
+    lines = [f"# {title} pool", "", "Fill grade with 0, 1, 1+ or 2.", ""]
     for task_id, query in tasks:
         bm25_ranking = bm25.search(query, TOP_K)
         embedding_ranking = embedding.search(query, TOP_K)
@@ -66,9 +70,10 @@ def main():
         lines.append("")
         print(task_id, len(candidates))
 
-    with open(POOL_PATH, "w", encoding="utf-8") as f:
+    pool_path = POOL_PATHS[split]
+    with open(pool_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
-    print(f"written to {POOL_PATH}")
+    print(f"written to {pool_path}")
 
 
 if __name__ == "__main__":

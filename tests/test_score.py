@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from scripts.score_dev import load_pool, ndcg_at_5, recall_at_10
+from scripts.score import load_pool, ndcg_at_5, recall_at_10
 
 
 def write_temp(content: str) -> str:

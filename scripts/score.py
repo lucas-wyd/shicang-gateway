@@ -1,5 +1,6 @@
 import math
 import re
+import sys
 
 from gateway.config import load_config
 from gateway.corpus import load_corpus
@@ -62,7 +63,8 @@ def main():
     items = load_corpus(config.corpus_path)
     bm25 = BM25Retriever(items)
     embedding = EmbeddingRetriever(items, config.ollama_endpoint, config.embedding_model)
-    tasks = load_pool(POOL_PATH)
+    pool_path = sys.argv[1] if len(sys.argv) > 1 else POOL_PATH
+    tasks = load_pool(pool_path)
 
     systems = {"bm25": [], "embedding": [], "fusion": [], "rerank": []}
     for task_id, (query, grades) in sorted(tasks.items()):

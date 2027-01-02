@@ -18,8 +18,12 @@ __pycache__/
 *.pyc
 .venv/
 
+# Node (site-search baseline script only)
+node_modules/
+
 # Plan PDF (plan.md is the committed version)
 docs/*.pdf
 
 # macOS
 .DS_Store
+benchmarks/

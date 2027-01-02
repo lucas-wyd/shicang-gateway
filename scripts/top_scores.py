@@ -4,7 +4,7 @@ from gateway.retrieval_pipeline.components.bm25 import BM25Retriever
 from gateway.retrieval_pipeline.components.embedding import EmbeddingRetriever
 from gateway.retrieval_pipeline.components.rrf import fuse
 from gateway.retrieval_pipeline.components.reranker import rerank
-from scripts.score_dev import load_pool, POOL_PATH
+from scripts.score import load_pool, POOL_PATH
 
 
 def main():
