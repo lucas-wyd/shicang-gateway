@@ -22,7 +22,10 @@ creates a new system version that needs a new sealed set to prove itself.
   SHA-256 `9663ee1f9e102c259198ff4a4af303c5884d99984fd115d410408a7cda4dab68`.
   The snapshot itself never enters this repo.
 - 60 tasks: development 20 (14 answerable + 6 unanswerable),
-  sealed 40 (30 answerable + 10 unanswerable). Task text is the query,
+  sealed 40 (30 answerable + 10 unanswerable). A9 was found missing from
+  the task file on 2026-12-30 (lost in the 2026-12-18 manual split
+  adjustment) and restored from the curator's memory before any sealed
+  labelling; the sealed pool was regenerated afterwards. Task text is the query,
   verbatim; no query rewriting in Tier 1.
 - Development qrels: 790 judgments, finalised 2026-12-27.
 - Pooling, labelling and gap-filling rules: `docs/labelling-rules.md`
