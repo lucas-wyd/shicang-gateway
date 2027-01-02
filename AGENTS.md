@@ -69,3 +69,12 @@ This is a guided-learning project at its beginning; the repository is essentiall
 
 - Do not drop working files (reviews, drafts, scratch output, audit reports) anywhere in this repository. All agent working files go in `agent/`, which is gitignored and not part of the project.
 - Project files (code, docs, scripts) are only added or changed when the student asks for that specific work.
+
+## Muse working rules
+
+- Every step needs plan support (shift-left): before starting, list the plan's outcome/deliverables/checkpoint items for the current level; at the end, reconcile each item. Planned work not done is recorded as an explicit deviation or scheduled, never silently dropped. Lessons: full-context baseline missed at freeze time, pool construction diverged from plan, unanswerable-task full-corpus check unrecorded, benchmarks/ archiving undone.
+- Level close-out, in order: summarize what the level did; numbered commit list (files + message) from local changes; open PR (body short, following the previous PR's format); GPT technical review; merge; switch to main and pull; tag on the merge commit; push with full ref names. Proactively raise the PR review; do not wait to be reminded.
+- Branch and tag share a name (e.g. level-3c): push with full ref names, `git push origin refs/heads/level-3c` and `git push origin refs/tags/level-3c`. Bare names fail with "src refspec matches more than one" (hit twice).
+- Before giving commands or conclusions, check historical precedent: how the same operation was done before (where tags were placed, how pushes were written, PR format). Follow precedent, do not improvise from memory.
+- Documents are reviewed by the student before committing.
+- Reader-facing writing contains only what the reader needs: no internal notes, file locations, provenance confessions, self-justifying statements, or internal scheduling labels. Limitations that affect interpretation stay. Keep density low: short paragraphs, subheadings, tables, lists.
